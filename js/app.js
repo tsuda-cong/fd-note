@@ -13,12 +13,14 @@ import * as settings from './views/settings.js';
 import * as backup from './views/backup.js';
 import * as help from './views/help.js';
 import * as publications from './views/publications.js';
+import * as year from './views/year.js';
 
 // 画面を増やすときは、ここに1行足して views/ にファイルを追加する
 const routes = [
   { re: /^\/$/, view: home, tab: 'home' },
   { re: /^\/record$/, view: record, tab: 'record' },
   { re: /^\/report$/, view: report, tab: 'record' },
+  { re: /^\/year$/, view: year, tab: 'record' },
   { re: /^\/visits$/, view: visits, tab: 'visits' },
   { re: /^\/visit\/new$/, view: personForm, tab: 'visits' },
   { re: /^\/person\/([\w-]+)$/, view: person, tab: 'visits' },

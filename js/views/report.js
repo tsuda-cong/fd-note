@@ -3,7 +3,7 @@
 import { loadAll, getSettings } from '../db.js';
 import { currentYm, isYm, addMonths, formatYm } from '../dates.js';
 import { typeInfo, displayName } from '../model.js';
-import { monthSummary, formatMinutes } from '../calc.js';
+import { monthSummary, serviceYearOf, formatMinutes } from '../calc.js';
 import { setTitle, esc, toast, copyText } from '../ui.js';
 
 function reportText(ym, sum, info, settings) {
@@ -48,6 +48,7 @@ export async function render(el, { query }) {
         <tr class="carry"><th>翌月へ繰り越し</th><td>${sum.carryOut}分</td></tr>
       </table>
       <p class="muted small">1時間に満たない分は翌月に繰り越します。</p>
+      <a class="btn btn-block" href="#/year?y=${serviceYearOf(ym)}">年度の集計を見る</a>
     </section>` : ''}
 
     <section class="card report-card">

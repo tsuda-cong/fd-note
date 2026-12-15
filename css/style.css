@@ -496,6 +496,8 @@ details.more summary { padding: 10px 0; color: var(--primary); font-weight: 700;
 .month-nav .btn { min-width: 56px; font-size: 1.5rem; padding: 0; }
 
 .report-card h2 { margin-bottom: 0; }
+.year-month { flex: none; width: 3.2em; font-weight: 800; font-size: 1.1rem; }
+.year-row.future { opacity: 0.5; }
 .big-number { font-size: 3.2rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .big-number small { font-size: 1.2rem; margin-left: 4px; }
 table.calc { width: 100%; border-collapse: collapse; margin: 6px 0 8px; }

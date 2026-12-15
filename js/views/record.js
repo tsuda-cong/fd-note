@@ -3,7 +3,7 @@
 import { loadAll, getSettings, put, remove, newRecord, TIME_STEPS } from '../db.js';
 import { todayStr, currentYm, isYm, isDateStr, addMonths, formatYm, formatDate } from '../dates.js';
 import { typeInfo } from '../model.js';
-import { formatMinutes } from '../calc.js';
+import { formatMinutes, serviceYearOf } from '../calc.js';
 import { setTitle, esc, toast, confirmDialog, refresh, options } from '../ui.js';
 
 const HOUR_OPTS = Array.from({ length: 13 }, (_, i) => [i, String(i)]);
@@ -84,6 +84,7 @@ export async function render(el, { query }) {
           <button type="button" class="btn btn-small btn-ghost-danger" data-action="del-time" data-id="${esc(r.id)}">削除</button>
         </div>`).join('')}</div>` : '<p class="muted">記録はありません</p>'}
       <a class="btn btn-block" href="#/report?ym=${ym}">${formatYm(ym)}の報告を見る</a>
+      <a class="btn btn-block" href="#/year?y=${serviceYearOf(ym)}">年度の集計を見る</a>
     </section>
 
     ${info.other ? `
