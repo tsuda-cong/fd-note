@@ -14,6 +14,7 @@ import * as backup from './views/backup.js';
 import * as help from './views/help.js';
 import * as publications from './views/publications.js';
 import * as year from './views/year.js';
+import * as mytime from './views/mytime.js';
 
 // 画面を増やすときは、ここに1行足して views/ にファイルを追加する
 const routes = [
@@ -28,6 +29,7 @@ const routes = [
   { re: /^\/map$/, view: map, tab: 'map' },
   { re: /^\/settings$/, view: settings, tab: 'settings' },
   { re: /^\/backup$/, view: backup, tab: 'settings' },
+  { re: /^\/mytime$/, view: mytime, tab: 'settings' },
   { re: /^\/help$/, view: help, tab: 'settings' },
   { re: /^\/publications$/, view: publications, tab: 'settings' },
 ];

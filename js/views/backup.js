@@ -73,6 +73,12 @@ export async function render(el) {
         ファイルを選ぶ
         <input type="file" accept=".json,application/json" hidden>
       </label>
+    </section>
+
+    <section class="card">
+      <h2>MyTime から取り込む</h2>
+      <p class="muted small">MyTime のバックアップ（.mytimedb）から、訪問先・訪問とレッスンの記録・奉仕時間などを取り込みます。</p>
+      <a class="btn btn-block" href="#/mytime">MyTime から取り込む</a>
     </section>`;
 
   const exportButtons = [...el.querySelectorAll('[data-action="share"], [data-action="download"]')];

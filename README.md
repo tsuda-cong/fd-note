@@ -22,6 +22,9 @@ js/model.js           区分・訪問先の状態（ピンの色）
 js/backup.js          バックアップの作成と読み込み
 js/address.js         住所入力（都道府県・市区町村の選択、町名以下の自由入力）
 js/publications.js    出版物と、聖書レッスンの教材・進み具合（配布した出版物の入力部品も）
+js/mytime.js          MyTime のバックアップ（.mytimedb）の読み込みと変換（端末内だけで処理）
+vendor/sql.js/        SQLite 読み込み sql.js 1.13.0（MIT、LICENSE 同梱）。MyTime の取り込み画面を開いたときだけ読み込む
+tools/make_fake_mytimedb.py  取り込みの確認用に、架空の .mytimedb を作るスクリプト
 data/lesson-courses.json  レッスン型の教材の構成（番号とセクションの区切りだけ。ポイント数を足せる欄あり）
 data/municipalities.json  都道府県・市区町村の一覧（総務省「全国地方公共団体コード」令和6年1月1日更新をもとに作成）
 data/build_municipalities.py  上の JSON を作り直すスクリプト（アプリの動作には使わない）

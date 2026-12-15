@@ -6,7 +6,7 @@
 //      （町名データ towns/*.json は towns/index.json に載っているものを自動で保存するので、ここに足さなくてよい）
 //   3. push すると、利用者の画面に「新しい版があります」と出て切り替わる
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CACHE_PREFIX = 'fd-note-';
 const CACHE = `${CACHE_PREFIX}v${VERSION}`;
 
@@ -25,11 +25,13 @@ const ASSETS = [
   './js/dates.js',
   './js/db.js',
   './js/model.js',
+  './js/mytime.js',
   './js/ui.js',
   './js/views/backup.js',
   './js/views/help.js',
   './js/views/home.js',
   './js/views/map.js',
+  './js/views/mytime.js',
   './js/views/person-form.js',
   './js/views/person.js',
   './js/views/publications.js',
@@ -45,6 +47,8 @@ const ASSETS = [
   './vendor/leaflet/images/marker-icon.png',
   './vendor/leaflet/images/marker-icon-2x.png',
   './vendor/leaflet/images/marker-shadow.png',
+  './vendor/sql.js/sql-wasm.js',
+  './vendor/sql.js/sql-wasm.wasm',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',

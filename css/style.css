@@ -496,6 +496,12 @@ details.more summary { padding: 10px 0; color: var(--primary); font-weight: 700;
 .month-nav .btn { min-width: 56px; font-size: 1.5rem; padding: 0; }
 
 .report-card h2 { margin-bottom: 0; }
+.mt-sub { margin: 0 0 8px 18px; padding-left: 12px; border-left: 3px solid var(--border); }
+.mt-sub .field.inline { margin: 4px 0 8px; }
+.mt-form .count { color: var(--muted); font-weight: normal; }
+.mt-form input:disabled + span, .mt-form select:disabled { opacity: 0.45; }
+.mt-notes { margin: 0 0 8px; padding-left: 1.3em; }
+.mt-notes li { margin-bottom: 4px; }
 .year-month { flex: none; width: 3.2em; font-weight: 800; font-size: 1.1rem; }
 .year-row.future { opacity: 0.5; }
 .big-number { font-size: 3.2rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
