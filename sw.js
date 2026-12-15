@@ -6,7 +6,7 @@
 //      （町名データ towns/*.json は towns/index.json に載っているものを自動で保存するので、ここに足さなくてよい）
 //   3. push すると、利用者の画面に「新しい版があります」と出て切り替わる
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const CACHE_PREFIX = 'fd-note-';
 const CACHE = `${CACHE_PREFIX}v${VERSION}`;
 
@@ -28,6 +28,7 @@ const ASSETS = [
   './js/mytime.js',
   './js/ui.js',
   './js/views/backup.js',
+  './js/views/erase.js',
   './js/views/help.js',
   './js/views/home.js',
   './js/views/map.js',

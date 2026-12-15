@@ -496,6 +496,8 @@ details.more summary { padding: 10px 0; color: var(--primary); font-weight: 700;
 .month-nav .btn { min-width: 56px; font-size: 1.5rem; padding: 0; }
 
 .report-card h2 { margin-bottom: 0; }
+.er-note { margin: -6px 0 12px 38px; }
+.er-form .count { color: var(--muted); font-weight: normal; }
 .mt-sub { margin: 0 0 8px 18px; padding-left: 12px; border-left: 3px solid var(--border); }
 .mt-sub .field.inline { margin: 4px 0 8px; }
 .mt-form .count { color: var(--muted); font-weight: normal; }

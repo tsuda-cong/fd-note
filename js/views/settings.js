@@ -64,6 +64,7 @@ export async function render(el) {
       <a href="#/publications">出版物（配布の記録・レッスンの教材）<span>›</span></a>
       <a href="#/backup">バックアップ（書き出し・読み込み）<small>${lastBackup ? `最終 ${formatDate(lastBackup.slice(0, 10))}` : 'まだありません'}</small><span>›</span></a>
       <a href="#/help">使い方・注意事項 <span>›</span></a>
+      <a href="#/erase">記録の削除（まとめて削除） <span>›</span></a>
     </nav>
 
     <p class="muted small center">野外奉仕記録 ${version ? `バージョン ${esc(version)}` : ''}<br>データはこの端末の中にだけ保存されます。</p>`;

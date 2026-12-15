@@ -72,6 +72,11 @@ export async function render(el) {
       </ul>
     </section>
 
+    <section class="card prose">
+      <h2>記録をまとめて削除する</h2>
+      <p>設定 →「記録の削除」で、訪問先（その人の記録すべてを含む）・奉仕時間・野外奉仕以外の時間を選んで、まとめて削除できます。MyTime から取り込んだ記録だけを消すこともできます。<strong>元に戻せないので、必ず先にバックアップを書き出してください。</strong>設定と出版物のリストは消えません。</p>
+    </section>
+
     <section class="card prose warn">
       <h2>データが消えることがあります</h2>
       <ul>
