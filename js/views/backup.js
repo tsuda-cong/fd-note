@@ -48,8 +48,8 @@ export async function render(el) {
       <fieldset class="field pw-box">
         <legend>パスワード（任意）</legend>
         <p class="muted small">入れると、ファイルの中身が暗号化され、このアプリでパスワードを入れないと読めなくなります。空欄のままなら、パスワードなしで書き出します。</p>
-        <input type="password" name="pw1" autocomplete="off" placeholder="${MIN_PASSWORD}文字以上" aria-label="パスワード">
-        <input type="password" name="pw2" autocomplete="off" placeholder="確認のため、もう一度" aria-label="パスワード（確認）">
+        <input type="text" class="pw-input masked" name="pw1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${MIN_PASSWORD}文字以上" aria-label="パスワード">
+        <input type="text" class="pw-input masked" name="pw2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="確認のため、もう一度" aria-label="パスワード（確認）">
         <label class="check"><input type="checkbox" name="pwShow"><span>入力した文字を表示する</span></label>
         <p class="note small pw-warn" hidden>パスワードを忘れると、このファイルは誰にも戻せません。紙に書いて大事な場所に置くなど、忘れない工夫をしてください。</p>
         <button type="button" class="btn btn-block" data-action="prepare" hidden>パスワードを付けて準備する</button>
@@ -110,8 +110,10 @@ export async function render(el) {
   };
   pw1?.addEventListener('input', onPasswordInput);
   pw2?.addEventListener('input', onPasswordInput);
+  // 文字を隠すのは見た目（CSS の masked）だけで行う。iPhone では「パスワード」欄の種類を切り替えても
+  // 表示が変わらないことがあるため、欄の種類は普通の文字入力のままにしている。
   el.querySelector('[name="pwShow"]')?.addEventListener('change', (e) => {
-    pw1.type = pw2.type = e.target.checked ? 'text' : 'password';
+    for (const input of [pw1, pw2]) input.classList.toggle('masked', !e.target.checked);
   });
 
   prepareBtn?.addEventListener('click', async () => {

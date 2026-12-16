@@ -642,6 +642,7 @@ table.calc tr.carry th, table.calc tr.carry td { color: var(--primary); font-wei
 .modal input[type="password"] { margin-top: 4px; }
 
 .pw-box > input + input { margin-top: 8px; }
+.pw-input.masked { -webkit-text-security: disc; text-security: disc; }
 .pw-box .check { margin: 6px 0 0; }
 .pw-box .note { margin: 8px 0; }
 .pw-status { margin: 8px 0 0; font-weight: 700; color: var(--primary); }
