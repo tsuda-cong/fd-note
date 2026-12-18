@@ -39,6 +39,14 @@ const routes = [
 let cleanup = null;
 let seq = 0;
 
+// タブを切り替えても、それぞれのタブで最後に見ていた画面とスクロール位置に戻れるようにする
+const TAB_ROOTS = { home: '#/', record: '#/record', visits: '#/visits', map: '#/map', settings: '#/settings' };
+const lastByTab = { ...TAB_ROOTS };
+const scrollByHash = new Map();
+let currentHash = null;
+let currentTab = null;
+let restoreScroll = false;
+
 async function route({ keepScroll = false } = {}) {
   const raw = location.hash.replace(/^#/, '') || '/';
   const [path, qs = ''] = raw.split('?');
@@ -49,6 +57,15 @@ async function route({ keepScroll = false } = {}) {
   }
   const params = path.match(r.re).slice(1);
   const query = new URLSearchParams(qs);
+  const hash = `#${raw}`;
+
+  if (currentHash) scrollByHash.set(currentHash, window.scrollY);
+  const restoreTo = restoreScroll ? scrollByHash.get(hash) || 0 : null;
+  restoreScroll = false;
+  // 地図の「位置を指定」は一時的な画面なので、地図タブの戻り先にはしない
+  if (!(path === '/map' && query.has('pick'))) lastByTab[r.tab] = hash;
+  currentHash = hash;
+  currentTab = r.tab;
 
   if (cleanup) {
     try { cleanup(); } catch (e) { console.error(e); }
@@ -72,7 +89,19 @@ async function route({ keepScroll = false } = {}) {
     console.error(e);
     el.innerHTML = `<div class="card warn"><p>エラーが発生しました。</p><p class="small">${esc(e.message)}</p></div>`;
   }
-  if (my === seq) window.scrollTo(0, keepScroll ? scrollY : 0);
+  if (my === seq) window.scrollTo(0, restoreTo ?? (keepScroll ? scrollY : 0));
+}
+
+// 下のタブ: 別のタブを押したら、そのタブで最後に見ていた画面へ。いま開いているタブをもう一度押したら、そのタブの最初の画面へ。
+function onTabClick(e) {
+  const a = e.target.closest('.tabbar a[data-tab]');
+  if (!a) return;
+  e.preventDefault();
+  const tab = a.dataset.tab;
+  const target = tab === currentTab ? TAB_ROOTS[tab] : lastByTab[tab];
+  if (tab !== currentTab) restoreScroll = true;
+  if (location.hash === target || (!location.hash && target === '#/')) window.scrollTo(0, 0);
+  else location.hash = target;
 }
 
 let updateRequested = false;
@@ -136,6 +165,7 @@ async function start() {
   applyTheme((await getSettings()).theme);
   setRefresher(route);
   window.addEventListener('hashchange', () => route());
+  document.querySelector('.tabbar').addEventListener('click', onTabClick);
   await route();
 
   registerServiceWorker().catch((e) => console.warn('Service Worker を登録できませんでした', e));

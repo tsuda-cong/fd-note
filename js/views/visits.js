@@ -22,6 +22,9 @@ const FILTERS = [
   ['stale', 'しばらく訪問なし'],
 ];
 
+// 検索欄の文字（アプリを開いている間だけ覚える。カルテから戻ったときやタブを切り替えたときに残す）
+let lastSearch = '';
+
 const DEFAULT_PREFS = { sort: 'recent', filter: 'all', place: '' };
 
 function loadPrefs() {
@@ -93,7 +96,7 @@ export async function render(el) {
     <a class="btn btn-primary btn-block btn-big" href="#/visit/new">＋ 新しい訪問を記録</a>
     ${people.length ? `
     <div class="card list-tools">
-      <input type="search" class="search" placeholder="名前・住所・メモで探す" aria-label="検索" autocomplete="off">
+      <input type="search" class="search" placeholder="名前・住所・メモで探す" aria-label="検索" autocomplete="off" value="${esc(lastSearch)}">
       <div class="chips" role="group" aria-label="絞り込み">
         ${FILTERS.map(([v, l]) => `<button type="button" class="chip ${prefs.filter === v ? 'on' : ''}" data-filter="${v}">${l}</button>`).join('')}
       </div>
@@ -143,6 +146,9 @@ export async function render(el) {
     savePrefs(prefs);
     draw();
   });
-  searchEl.addEventListener('input', draw);
+  searchEl.addEventListener('input', () => {
+    lastSearch = searchEl.value;
+    draw();
+  });
   draw();
 }

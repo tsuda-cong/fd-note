@@ -10,6 +10,9 @@ const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const JAPAN = { lat: 36.2, lng: 138.25, zoom: 5 };
 
+// 最後に見ていた地図の範囲（アプリを開いている間だけ覚える。タブを切り替えて戻ったときに使う）
+let lastView = null;
+
 // Leaflet は地図を開いたときにだけ読み込む（ファイルはアプリに同梱）
 let leafletPromise = null;
 function loadLeaflet() {
@@ -117,6 +120,7 @@ export async function render(el, { query }) {
   }
 
   if (target?.lat != null) map.setView([target.lat, target.lng], 17);
+  else if (lastView) map.setView([lastView.lat, lastView.lng], lastView.zoom);
   else if (settings.mapCenter) map.setView([settings.mapCenter.lat, settings.mapCenter.lng], settings.mapCenter.zoom);
   else if (pinned.length) map.fitBounds(L.latLngBounds(pinned.map((p) => [p.lat, p.lng])), { maxZoom: 16, padding: [40, 40] });
   else map.setView([JAPAN.lat, JAPAN.lng], JAPAN.zoom);
@@ -182,5 +186,12 @@ export async function render(el, { query }) {
     }
   });
 
-  return () => map.remove();
+  return () => {
+    // 地図タブで見ていた範囲を覚えておく（「位置を指定」の画面の範囲は覚えない）
+    if (!target) {
+      const c = map.getCenter();
+      lastView = { lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+    }
+    map.remove();
+  };
 }
