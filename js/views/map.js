@@ -2,49 +2,15 @@
 // 外部に出るのは地図タイル画像の取得だけ。住所や名前は送らない（ジオコーディングは使わない）。
 
 import { loadAll, getSettings, saveSettings, put } from '../db.js';
-import { formatDate, formatDateTime, nowStamp } from '../dates.js';
+import { nowStamp } from '../dates.js';
 import { summarizePeople, displayName, STATUS } from '../model.js';
 import { setTitle, esc, toast, confirmDialog, refresh } from '../ui.js';
+import { TILE_URL, ATTRIBUTION, loadLeaflet, popupHtml, personMarker } from '../leaflet.js';
 
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const JAPAN = { lat: 36.2, lng: 138.25, zoom: 5 };
 
 // 最後に見ていた地図の範囲（アプリを開いている間だけ覚える。タブを切り替えて戻ったときに使う）
 let lastView = null;
-
-// Leaflet は地図を開いたときにだけ読み込む（ファイルはアプリに同梱）
-let leafletPromise = null;
-function loadLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
-  leafletPromise ||= new Promise((resolve, reject) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = './vendor/leaflet/leaflet.css';
-    const cssLoaded = new Promise((r) => { css.onload = r; css.onerror = r; });
-    document.head.append(css);
-    const js = document.createElement('script');
-    js.src = './vendor/leaflet/leaflet.js';
-    js.onload = () => cssLoaded.then(() => resolve(window.L));
-    js.onerror = () => {
-      leafletPromise = null;
-      reject(new Error('地図の部品を読み込めませんでした'));
-    };
-    document.head.append(js);
-  });
-  return leafletPromise;
-}
-
-function popupHtml(p) {
-  return `
-    <div class="popup">
-      <strong>${esc(displayName(p))}</strong><br>
-      <span style="color:${STATUS[p.status].color}">●</span> ${STATUS[p.status].label}<br>
-      ${p.lastVisit ? `最終 ${esc(formatDate(p.lastVisit.date))}<br>` : ''}
-      ${p.nextPlan ? `次回 ${esc(formatDateTime(p.nextPlan.date, p.nextPlan.time))}<br>` : ''}
-      <a href="#/person/${esc(p.id)}">カルテを開く</a>
-    </div>`;
-}
 
 function legendHtml() {
   return `<div class="legend">${Object.values(STATUS).map((s) =>
@@ -110,13 +76,7 @@ export async function render(el, { query }) {
   const pinned = people.filter((p) => p.lat != null && p.lng != null);
   for (const p of pinned) {
     if (target && p.id === target.id) continue;
-    L.circleMarker([p.lat, p.lng], {
-      radius: target ? 7 : 11,
-      color: '#ffffff',
-      weight: 3,
-      fillColor: STATUS[p.status].color,
-      fillOpacity: target ? 0.6 : 1,
-    }).addTo(map).bindPopup(popupHtml(p));
+    personMarker(L, p, { radius: target ? 7 : 11, opacity: target ? 0.6 : 1 }).addTo(map).bindPopup(popupHtml(p));
   }
 
   if (target?.lat != null) map.setView([target.lat, target.lng], 17);

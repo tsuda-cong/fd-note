@@ -1,6 +1,7 @@
 // 訪問先の詳細（カルテ）: 次回予定、再訪問の記録、渡した出版物、聖書レッスン（教材・進み具合）
 
-import { loadAll, getSettings, put, remove, write, deletePerson, newRecord } from '../db.js';
+import { loadAll, getSettings, put, remove, write, newRecord } from '../db.js';
+import { TILE_URL, ATTRIBUTION, loadLeaflet, popupHtml, personMarker } from '../leaflet.js';
 import { todayStr, nowTimeStr, isDateStr, isTimeStr, formatDate, formatDateTime, relativeLabel, nowStamp, WEEKDAYS } from '../dates.js';
 import { summarizePeople, displayName, fullAddress, genderLabel, STATUS } from '../model.js';
 import { setTitle, esc, escLines, toast, confirmDialog, refresh, dateTimeFields, options } from '../ui.js';
@@ -11,6 +12,8 @@ import {
 } from '../publications.js';
 
 const WEEKDAY_OPTS = WEEKDAYS.map((w, i) => [i, `${w}曜日`]);
+const EDIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
+const PIN_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const POINT_OPTS = [['', '—'], ...Array.from({ length: 10 }, (_, i) => [i, String(i)])];
 const text = (fd, name) => String(fd.get(name) || '').trim();
 const timeOf = (fd, name) => (isTimeStr(text(fd, name)) ? text(fd, name) : '');
@@ -195,22 +198,25 @@ export async function render(el, { params: [id] }) {
     <section class="card">
       <div class="person-head">
         <span class="dot big" style="background:${STATUS[p.status].color}"></span>
-        <div>
+        <div class="grow">
           <h2>${esc(displayName(p))}</h2>
           <div class="badges">
             ${p.gender ? `<span class="badge">${genderLabel(p.gender)}</span>` : ''}
             <span class="badge" style="border-color:${STATUS[p.status].color}">${STATUS[p.status].label}</span>
           </div>
         </div>
+        <a class="edit-link" href="#/person/${esc(id)}/edit">${EDIT_ICON}編集</a>
       </div>
       ${fullAddress(p) ? `<p class="addr">${escLines(fullAddress(p))}</p>` : ''}
       ${p.memo ? `<p class="memo">${escLines(p.memo)}</p>` : ''}
-      <p class="muted small">最終訪問：${p.lastVisit ? `${formatDate(p.lastVisit.date)}（${relativeLabel(p.lastVisit.date, today)}）` : 'なし'}
-        ／ 地図の位置：${p.lat != null ? '指定済み' : '未指定'}</p>
-      <div class="btn-row">
-        <a class="btn" href="#/person/${esc(id)}/edit">編集</a>
-        <a class="btn" href="#/map?pick=${esc(id)}">${p.lat != null ? '地図の位置を変更' : '地図で位置を指定'}</a>
-      </div>
+      <p class="muted small">最終訪問：${p.lastVisit ? `${formatDate(p.lastVisit.date)}（${relativeLabel(p.lastVisit.date, today)}）` : 'なし'}</p>
+      ${p.lat != null ? `
+      <details class="map-fold">
+        <summary><span>${PIN_ICON}地図で場所を見る</span><span class="chev" aria-hidden="true">⌄</span></summary>
+        <div class="mini-map"></div>
+        <p class="muted small mini-map-note">見るだけの地図です（触ってもピンは動きません）。位置を変えるときは「編集」から。</p>
+      </details>`
+        : '<p class="muted small map-none">地図の位置：まだ指定していません（「編集」から指定できます）</p>'}
     </section>
 
     <section class="card">
@@ -300,9 +306,7 @@ export async function render(el, { params: [id] }) {
           </form>`, 'btn btn-primary btn-block btn-big')}` : '<p class="muted small">チェックを付けると、レッスンの予定と実施記録を入れられます。</p>'}
       ${p.lessons.length || p.isStudent ? `<h4>実施記録 <small>${p.lessons.length}回</small></h4>${historyList(p.lessons, 'lesson-del', { subOf: recordSub })}` : ''}
       ${p.isStudent ? materialHistory() : ''}
-    </section>
-
-    <button type="button" class="btn btn-danger-outline btn-block" data-action="delete-person">この訪問先を削除</button>`;
+    </section>`;
 
   for (const f of el.querySelectorAll('form')) bindPubPicker(f, pickable);
   el.addEventListener('toggle', (e) => {
@@ -511,16 +515,41 @@ export async function render(el, { params: [id] }) {
         if (!(await confirmDialog('このレッスンの予定を削除しますか？', { ok: '削除する', danger: true }))) return undefined;
         await remove('lessonSchedules', rid);
         return refresh();
-      case 'delete-person':
-        if (!(await confirmDialog(`「${displayName(p)}」を削除しますか？`, {
-          ok: '削除する', danger: true, detail: '訪問の履歴、予定、渡した出版物、レッスンの記録と進み具合もすべて消え、過去の月のレッスン件数も減ります。元に戻せません。',
-        }))) return undefined;
-        await deletePerson(id);
-        toast('削除しました');
-        location.replace('#/visits');
-        return undefined;
       default:
         return undefined;
     }
   });
+
+  // 折りたたみの地図: 開いたときに初めて作る（電波を使うのは開いたときだけ）。見るだけで、タップしてもピンは動かない。
+  let miniMap = null;
+  el.querySelector('.map-fold')?.addEventListener('toggle', async (e) => {
+    if (!e.target.open) return;
+    if (miniMap) {
+      miniMap.invalidateSize();
+      return;
+    }
+    const box = e.target.querySelector('.mini-map');
+    if (!navigator.onLine) {
+      box.innerHTML = '<p class="muted small mini-map-msg">オフラインのため、地図は表示できません。</p>';
+      return;
+    }
+    let L;
+    try {
+      L = await loadLeaflet();
+    } catch (err) {
+      box.innerHTML = `<p class="muted small mini-map-msg">${esc(err.message)}</p>`;
+      return;
+    }
+    if (!el.isConnected || miniMap) return;
+    miniMap = L.map(box, { zoomControl: true }).setView([p.lat, p.lng], 17);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(miniMap);
+    // まわりの訪問先も色分けで出す
+    for (const o of summarizePeople(all, settings, today)) {
+      if (o.id === id || o.lat == null || o.lng == null) continue;
+      personMarker(L, o, { radius: 8 }).addTo(miniMap).bindPopup(popupHtml(o));
+    }
+    personMarker(L, p, { radius: 13 }).addTo(miniMap).bindPopup(popupHtml(p, { link: false })).openPopup();
+  });
+
+  return () => miniMap?.remove();
 }

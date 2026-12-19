@@ -1,10 +1,10 @@
 // 新しい訪問の入力 ／ 訪問先の基本情報の編集
 
-import { get, getAll, put, write, newRecord, getSettings } from '../db.js';
+import { get, getAll, put, write, newRecord, getSettings, deletePerson } from '../db.js';
 import { publicationsByUsage, pubPickerHtml, bindPubPicker, readPubPicker } from '../publications.js';
 import { isDateStr, isTimeStr, nowStamp } from '../dates.js';
-import { GENDERS } from '../model.js';
-import { setTitle, esc, toast, dateTimeFields } from '../ui.js';
+import { GENDERS, displayName } from '../model.js';
+import { setTitle, esc, toast, confirmDialog, refresh, dateTimeFields } from '../ui.js';
 import { loadMunicipalities, loadLastPlace, saveLastPlace, addressFieldsHtml, bindAddressFields, readAddressFields } from '../address.js';
 
 // 一覧を読めなかったときは、都道府県・市区町村も手入力にする
@@ -48,7 +48,14 @@ export async function render(el, { params: [id] }) {
       ${addressFieldsHtml(muni, initial)}
       <label class="field"><span>メモ</span>
         <textarea name="memo" rows="3" placeholder="話した内容、関心など">${esc(p?.memo)}</textarea></label>
-      ${editing ? '' : `
+      ${editing ? `
+      <fieldset class="field"><legend>地図の位置 <small class="muted pos-state">${p.lat != null ? '指定済み' : 'まだ指定していません'}</small></legend>
+        <div class="pos-row">
+          <button type="button" class="btn" data-after="map">${p.lat != null ? '地図で位置を変更' : '地図で位置を指定'}</button>
+          ${p.lat != null ? '<button type="button" class="btn btn-ghost-danger" data-after="clearpin">位置を削除</button>' : ''}
+        </div>
+        <p class="muted small pos-note">押すと、ここまでに入力した内容を保存してから進みます。</p>
+      </fieldset>` : `
       ${pubPickerHtml(pickable)}
       <label class="check"><input type="checkbox" name="isStudent"><span>レッスン生</span></label>
       <fieldset class="sub">
@@ -57,15 +64,39 @@ export async function render(el, { params: [id] }) {
         <label class="field"><span>予定のメモ</span><input type="text" name="nextMemo"></label>
       </fieldset>`}
       <button class="btn btn-primary btn-block btn-big" name="after" value="">保存する</button>
-      ${editing ? '' : '<button class="btn btn-block" name="after" value="map">保存して、地図で位置を指定する</button>'}
+      ${editing ? `
+      <div class="danger-zone">
+        <button type="button" class="btn btn-danger-outline btn-block" data-action="delete-person">この訪問先を削除</button>
+        <p class="muted small">訪問の履歴・予定・渡した出版物・レッスンの記録と進み具合もすべて消えます。確認が出てから消えます。</p>
+      </div>` : '<button class="btn btn-block" name="after" value="map">保存して、地図で位置を指定する</button>'}
     </form>`;
 
   const form = el.querySelector('form');
   bindAddressFields(form, muni);
   bindPubPicker(form, pickable);
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
+    save(e.submitter?.value || '');
+  });
+
+  // 編集画面: 「地図で位置を変更／指定」「位置を削除」は、入力中の内容を保存してから行う
+  form.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-after]');
+    if (b) {
+      save(b.dataset.after);
+      return;
+    }
+    if (!e.target.closest('[data-action="delete-person"]')) return;
+    if (!(await confirmDialog(`「${displayName(p)}」を削除しますか？`, {
+      ok: '削除する', danger: true, detail: '訪問の履歴、予定、渡した出版物、レッスンの記録と進み具合もすべて消え、過去の月のレッスン件数も減ります。元に戻せません。',
+    }))) return;
+    await deletePerson(id);
+    toast('削除しました');
+    location.replace('#/visits');
+  });
+
+  async function save(after) {
     const fd = new FormData(form);
     const fields = {
       name: text(fd, 'name'),
@@ -76,10 +107,23 @@ export async function render(el, { params: [id] }) {
     if (fields.pref || fields.city) saveLastPlace(fields.pref, fields.city);
 
     if (editing) {
-      await put('people', { ...p, ...fields, updatedAt: nowStamp() });
-      toast('保存しました');
-      location.replace(`#/person/${id}`);
-      return;
+      if (after === 'clearpin' && !(await confirmDialog('地図の位置を削除しますか？', { ok: '削除する', danger: true }))) return undefined;
+      const next = { ...p, ...fields, updatedAt: nowStamp() };
+      if (after === 'clearpin') {
+        next.lat = null;
+        next.lng = null;
+      }
+      await put('people', next);
+      if (after === 'map') {
+        location.replace(`#/map?pick=${id}`);
+      } else if (after === 'clearpin') {
+        toast('地図の位置を削除しました');
+        refresh();
+      } else {
+        toast('保存しました');
+        location.replace(`#/person/${id}`);
+      }
+      return undefined;
     }
 
     const date = text(fd, 'date');
@@ -100,7 +144,7 @@ export async function render(el, { params: [id] }) {
       for (const d of distributed) s('visitPublications').put(d);
     });
     toast('保存しました');
-    const toMap = e.submitter?.value === 'map';
-    location.replace(toMap ? `#/map?pick=${person.id}` : `#/person/${person.id}`);
-  });
+    location.replace(after === 'map' ? `#/map?pick=${person.id}` : `#/person/${person.id}`);
+    return undefined;
+  }
 }
