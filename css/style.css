@@ -467,8 +467,58 @@ a.list-item:active { background: var(--surface-2); }
   color: inherit;
   font-size: 1.2rem;
 }
-.list-tools { padding: 12px; }
+.list-tools { padding: 10px; }
 .count { margin: 8px 4px 0; }
+/* 訪問タブの絞り込み: 小さな見出しを枠の中に入れた選ぶ欄を横に2つ */
+.sel-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.mini-sel { position: relative; display: block; margin: 0; min-width: 0; }
+.mini-sel > span {
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  pointer-events: none;
+}
+.mini-sel select {
+  width: 100%;
+  min-height: 50px;
+  padding: 18px 28px 4px 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mini-sel.on select { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 4px 6px; }
+.count-row .count { margin: 0; }
+.sort-link { position: relative; display: inline-flex; align-items: center; margin: 0; min-width: 0; }
+.sort-link select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 20px 6px 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: right;
+}
+.sort-link::after {
+  content: '⌄';
+  position: absolute;
+  right: 2px;
+  top: 4px;
+  color: var(--primary);
+  font-weight: 700;
+  pointer-events: none;
+}
 
 /* ---- カルテ ---- */
 .person-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }

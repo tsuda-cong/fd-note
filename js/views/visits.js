@@ -25,14 +25,71 @@ const FILTERS = [
 // 検索欄の文字（アプリを開いている間だけ覚える。カルテから戻ったときやタブを切り替えたときに残す）
 let lastSearch = '';
 
-const DEFAULT_PREFS = { sort: 'recent', filter: 'all', place: '' };
+// town の値: '' すべて ／ 'c:市区町村' その市区町村のすべて ／ 't:市区町村\t町名' その町名 ／ 'n:' 町名なし
+const DEFAULT_PREFS = { sort: 'recent', filter: 'all', town: '' };
 
 function loadPrefs() {
+  let saved = {};
   try {
-    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
-  } catch {
-    return { ...DEFAULT_PREFS };
+    saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+  } catch { /* 読めなければ初期値 */ }
+  // 1.9.0 までの「市区町村」の絞り込みは、「〇〇市のすべて」として引き継ぐ
+  if (saved.town == null && saved.place) saved.town = `c:${saved.place}`;
+  delete saved.place;
+  return { ...DEFAULT_PREFS, ...saved };
+}
+
+const townOf = (p) => (p.town || '').trim();
+const townKey = (p) => (townOf(p) ? `t:${placeLabel(p)}\t${townOf(p)}` : 'n:');
+
+function townMatcher(value) {
+  if (!value) return () => true;
+  if (value === 'n:') return (p) => !townOf(p);
+  if (value.startsWith('c:')) return (p) => placeLabel(p) === value.slice(2);
+  return (p) => townKey(p) === value;
+}
+
+// 町名の選択肢: 訪問先にある町名を、市区町村ごとにまとめて五十音順に。件数を添える。
+// 住所の初期値の市区町村を先に。市区町村が1つだけなら見出しを付けない。
+function townOptions(people, home, selected) {
+  const groups = new Map();
+  let none = 0;
+  // 市区町村の「すべて」の件数には、町名を入れていない訪問先も含める
+  for (const p of people) {
+    const t = townOf(p);
+    const place = placeLabel(p);
+    if (!t) none += 1;
+    if (!t && !place) continue;
+    if (!groups.has(place)) groups.set(place, { city: p.city || p.pref || '', towns: new Map(), n: 0 });
+    const g = groups.get(place);
+    g.n += 1;
+    if (t) g.towns.set(t, (g.towns.get(t) || 0) + 1);
   }
+  const places = [...groups.keys()].sort((a, b) => (b === home) - (a === home) || a.localeCompare(b, 'ja'));
+  const opt = (value, label) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`;
+  const townsHtml = (place) => [...groups.get(place).towns]
+    .sort(([a], [b]) => a.localeCompare(b, 'ja'))
+    .map(([t, n]) => opt(`t:${place}\t${t}`, `${t}（${n}）`)).join('');
+  const values = new Set(['']);
+  for (const place of places) {
+    values.add(`c:${place}`);
+    for (const t of groups.get(place).towns.keys()) values.add(`t:${place}\t${t}`);
+  }
+  if (none) values.add('n:');
+  const body = places.length > 1
+    ? places.map((place) => {
+      const g = groups.get(place);
+      return `<optgroup label="${esc(place || '市区町村なし')}">
+        ${opt(`c:${place}`, `${g.city || '市区町村なし'}のすべて（${g.n}）`)}${townsHtml(place)}</optgroup>`;
+    }).join('')
+    : places.map(townsHtml).join('');
+  return {
+    // 選べるもの（「すべて」以外）の数。1つ以下なら町名の欄は出さない
+    count: (places.length > 1 ? places.length : 0)
+      + places.reduce((n, place) => n + groups.get(place).towns.size, 0) + (none ? 1 : 0),
+    values,
+    html: `${opt('', 'すべて')}${body}${none ? opt('n:', `町名なし（${none}）`) : ''}`,
+  };
 }
 
 function savePrefs(p) {
@@ -83,28 +140,33 @@ export async function render(el) {
   setTitle('訪問');
   const [all, settings] = await Promise.all([loadAll(), getSettings()]);
   const people = summarizePeople(all, settings);
-  // 絞り込み用の市区町村: 住所の初期値を先に、残りは訪問先にあるものを五十音順で
   const home = settings.defaultPlace ? `${settings.defaultPlace.pref}${settings.defaultPlace.city}` : '';
-  const used = [...new Set(people.map(placeLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
-  const places = used.includes(home) ? [home, ...used.filter((u) => u !== home)] : used;
   const prefs = loadPrefs();
   if (!sorters[prefs.sort]) prefs.sort = 'recent';
   if (!matchers[prefs.filter]) prefs.filter = 'all';
-  if (!places.includes(prefs.place)) prefs.place = '';
+  let towns = townOptions(people, home, prefs.town);
+  // 町名の欄を出さないとき（選ぶものがないとき）や、前の選択がもう無いときは「すべて」に戻す
+  if (prefs.town && (towns.count <= 1 || !towns.values.has(prefs.town))) {
+    prefs.town = '';
+    towns = townOptions(people, home, '');
+  }
 
   el.innerHTML = `
     <a class="btn btn-primary btn-block btn-big" href="#/visit/new">＋ 新しい訪問を記録</a>
     ${people.length ? `
     <div class="card list-tools">
       <input type="search" class="search" placeholder="名前・住所・メモで探す" aria-label="検索" autocomplete="off" value="${esc(lastSearch)}">
-      <div class="chips" role="group" aria-label="絞り込み">
-        ${FILTERS.map(([v, l]) => `<button type="button" class="chip ${prefs.filter === v ? 'on' : ''}" data-filter="${v}">${l}</button>`).join('')}
+      <div class="sel-row">
+        <label class="mini-sel ${prefs.filter !== 'all' ? 'on' : ''}"><span>表示</span>
+          <select class="filter">${options(FILTERS, prefs.filter)}</select></label>
+        ${towns.count > 1 ? `<label class="mini-sel ${prefs.town ? 'on' : ''}"><span>町名</span>
+          <select class="town">${towns.html}</select></label>` : ''}
       </div>
-      ${places.length ? `<label class="field inline"><span>市区町村</span>
-        <select class="place">${options([['', 'すべて'], ...places.map((t) => [t, t])], prefs.place)}</select></label>` : ''}
-      <label class="field inline"><span>並び順</span><select class="sort">${options(SORTS, prefs.sort)}</select></label>
     </div>
-    <p class="muted small count"></p>
+    <div class="count-row">
+      <p class="muted small count"></p>
+      <label class="sort-link"><select class="sort" aria-label="並び順">${options(SORTS, prefs.sort)}</select></label>
+    </div>
     <div class="list card people-list"></div>` : `
     <section class="card">
       <p>まだ訪問先がありません。</p>
@@ -121,28 +183,27 @@ export async function render(el) {
     const q = searchEl.value.trim();
     const rows = people
       .filter(matchers[prefs.filter])
-      .filter((p) => !prefs.place || placeLabel(p) === prefs.place)
+      .filter(townMatcher(prefs.town))
       .filter((p) => !q || [p.name, fullAddress(p), p.memo].some((s) => (s || '').includes(q)))
       .sort(sorters[prefs.sort]);
     countEl.textContent = `${rows.length}件 ／ 全${people.length}件`;
     listEl.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<p class="muted">当てはまる訪問先はありません</p>';
   }
 
-  el.querySelector('.chips').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-filter]');
-    if (!b) return;
-    prefs.filter = b.dataset.filter;
-    for (const c of el.querySelectorAll('.chip')) c.classList.toggle('on', c === b);
+  el.querySelector('.filter').addEventListener('change', (e) => {
+    prefs.filter = e.target.value;
+    e.target.closest('.mini-sel').classList.toggle('on', prefs.filter !== 'all');
+    savePrefs(prefs);
+    draw();
+  });
+  el.querySelector('.town')?.addEventListener('change', (e) => {
+    prefs.town = e.target.value;
+    e.target.closest('.mini-sel').classList.toggle('on', !!prefs.town);
     savePrefs(prefs);
     draw();
   });
   el.querySelector('.sort').addEventListener('change', (e) => {
     prefs.sort = e.target.value;
-    savePrefs(prefs);
-    draw();
-  });
-  el.querySelector('.place')?.addEventListener('change', (e) => {
-    prefs.place = e.target.value;
     savePrefs(prefs);
     draw();
   });
